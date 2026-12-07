@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>双猫电子宠物</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;background:#f3e6d2;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+.topbar{position:fixed;top:14px;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;padding:0 16px;pointer-events:none;z-index:5}
+.topleft{display:flex;flex-direction:column;gap:8px}
+.pill{background:rgba(255,252,246,.86);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.75);box-shadow:0 3px 14px rgba(80,55,30,.14);border-radius:22px;padding:7px 15px;font-size:12.5px;color:#6b5844;letter-spacing:.02em;white-space:nowrap}
+.pill.status{color:#4e6247;font-weight:600}
+.topright{display:flex;gap:8px;align-items:center;pointer-events:auto}
+.pillbtn{width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,.8);background:rgba(255,252,246,.86);backdrop-filter:blur(10px);box-shadow:0 3px 12px rgba(80,55,30,.16);cursor:pointer;display:grid;place-items:center;color:#7a6a55;transition:transform .2s,background .2s}
+.pillbtn:hover{transform:scale(1.08)}
+.pillbtn.off{opacity:.5}
+.pillbtn svg{width:17px;height:17px}
+.bubble{position:fixed;z-index:6;pointer-events:none;background:rgba(255,255,255,.95);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.9);box-shadow:0 5px 20px rgba(70,50,30,.2);border-radius:15px;padding:8px 13px;font-size:13px;color:#4a3f33;line-height:1.45;max-width:210px;opacity:0;transform:translateY(6px) scale(.94);transition:opacity .22s,transform .22s;white-space:normal}
+.bubble.show{opacity:1;transform:translateY(0) scale(1)}
+.bubble:after{content:"";position:absolute;bottom:-6px;left:22px;width:11px;height:11px;background:rgba(255,255,255,.95);transform:rotate(45deg);border-right:1px solid rgba(255,255,255,.9);border-bottom:1px solid rgba(255,255,255,.9)}
+.bar{position:fixed;left:0;right:0;bottom:18px;display:flex;justify-content:center;gap:9px;flex-wrap:wrap;padding:0 12px;z-index:5;pointer-events:none}
+.btn{pointer-events:auto;display:flex;align-items:center;gap:6px;background:rgba(255,253,248,.93);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.85);box-shadow:0 4px 16px rgba(80,55,30,.18),inset 0 1px 0 rgba(255,255,255,.8);border-radius:24px;padding:9px 17px;min-width:82px;justify-content:center;font-size:13.5px;color:#5d4c39;font-weight:600;cursor:pointer;transition:transform .14s,box-shadow .14s}
+.btn:hover{transform:translateY(-2px);box-shadow:0 7px 20px rgba(80,55,30,.22)}
+.btn:active{transform:translateY(1px) scale(.97)}
+.btn svg{width:15px;height:15px}
+.btn.on{background:rgba(255,240,210,.95);color:#9a6b32}
+.foot{position:fixed;bottom:3px;left:0;right:0;text-align:center;font-size:10.5px;color:rgba(90,70,45,.48);z-index:4;pointer-events:none}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div class="topbar">
+  <div class="topleft">
+    <div class="pill" aria-hidden="true">摸一摸 · 拎起来 · 扔一扔</div>
+  </div>
+  <div class="topright">
+    <div class="pill status" id="statusPill" role="status" aria-live="polite">两只都在家</div>
+    <button class="pillbtn" id="soundBtn" type="button" aria-pressed="true" aria-label="声音开关" title="声音">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.2L12 18.6V5.4L7.2 9.5H4Z"/><path d="M16 9a4 4 0 0 1 0 6"/><path d="M18.8 6.5a7.5 7.5 0 0 1 0 11"/></svg>
+    </button>
+  </div>
+</div>
+<div class="bubble" id="bubbleA"></div>
+<div class="bubble" id="bubbleB"></div>
+<div class="bar" id="bar">
+  <button class="btn" id="treatBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12c3-4 10-4 13 0-3 4-10 4-13 0Z"/><path d="M17 12l3-2v4l-3-2Z"/><circle cx="8" cy="12" r=".9" fill="currentColor"/></svg>喂零食</button>
+  <button class="btn" id="wandBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l9-9"/><path d="M13 11l2-2M15 9l1.5-3M17 12l3-1.5"/><circle cx="19.5" cy="5" r="1.3"/></svg>逗猫棒</button>
+  <button class="btn" id="ballBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><path d="M4 12c4 0 6 3 8 8M20 12c-4 0-6-3-8-8"/></svg>毛线球</button>
+  <button class="btn" id="sleepBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 15.5A8 8 0 0 1 8.5 4 8 8 0 1 0 20 15.5Z"/></svg>晚安</button>
+</div>
+<div class="foot">把链接发给朋友，打开就能一起玩</div>
+<p class="sr-only">互动说明：点按猫咪摸它，按住拖动可以拎起来扔出去；也可以喂零食、逗猫棒、扔毛线球或让它睡觉。</p>
+<script>
+(function(){
+"use strict";
+var clamp=function(v,a,b){return v<a?a:v>b?b:v},lerp=function(a,b,t){return a+(b-a)*t},rand=function(a,b){return a+Math.random()*(b-a)},pick=function(a){return a[Math.floor(Math.random()*a.length)]};
+var TAU=Math.PI*2;
+var cv=document.getElementById("scene"),ctx=cv.getContext("2d");
+var statusEl=document.getElementById("statusPill"),barEl=document.getElementById("bar");
+var darkMQ=window.matchMedia("(prefers-color-scheme: dark)");
+var reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+var W=0,H=0,DPR=1,floorTop=0,groundY=0,scale=1;
+var mouse={x:-999,y:-999,active:false},pointer={x:0,y:0};
+
+var PAL={
+ light:{wallTop:"#f7e9d5",wallBot:"#efdfc6",sky:"#bfe2f0",skyBot:"#eaf5ea",sun:"#ffd873",frame:"#fffaf0",frameEdge:"#dcc59d",floor:"#bb8356",floorLine:"rgba(122,79,40,.32)",floorShade:"rgba(122,79,40,.10)",rug:"#d96f4e",rugIn:"#e8936f",rugLine:"#c25a3a",cushion:"#7d9b76",cushionDark:"#67855f",bowl:"#c9573f",bowlIn:"#ece5d6",water:"#8fc3d9",pot:"#b0623f",leaf:"#6d9c5f"},
+ dark:{wallTop:"#333b49",wallBot:"#262d38",sky:"#1d2838",skyBot:"#253145",sun:"#f2ead2",frame:"#3e4656",frameEdge:"#5b6580",floor:"#614732",floorLine:"rgba(20,12,6,.4)",floorShade:"rgba(20,12,6,.18)",rug:"#8a4f3a",rugIn:"#a05f45",rugLine:"#74402d",cushion:"#4e6852",cushionDark:"#3d5341",bowl:"#9c4a38",bowlIn:"#cfc8b8",water:"#5d87a0",pot:"#7c4c33",leaf:"#4c7350"}
+};
+function pal(){return darkMQ.matches?PAL.dark:PAL.light}
+
+var LINES={
+ tabby:{
+  pet:["唔……再摸一下也不是不行。","呼噜呼噜……","本喵允许你继续。","毛摸乱了，你要负责梳哦。","嗯哼，就……还不错。","轻点，我的毛很贵的。"],
+  idle:["窗台那个位置，是我的。","今天的毛，也很蓬松。","看什么看，没见过美猫？","想吃小鱼干了。","……（盯着窗外发呆）","尾巴也是需要保养的。"],
+  pick:["喵！","放、放我下去！","谁允许你拎我了？","喵呜——"],
+  land:["哼，一点也不疼。","……再来一次我就咬你。","站稳了，本喵。"],
+  eat:["吧唧吧唧。","这个味道……可以。","小鱼干！是小鱼干！"],
+  play:["站住——！","来呀，追得上我吗？","抓到了！","哼，我的速度可是很快的。"],
+  sleep:["……困了。","晚安，两脚兽。","先睡五分钟……"],
+  wake:["……嗯？天亮了？","伸个懒腰——","睡得真香。"]
+ },
+ british:{
+  pet:["……可以。","咕噜咕噜。","别摸太久。（却没躲）","嗯，这里，再挠一下。","你要是敢说出去，我就……"],
+  idle:["……（发呆）","本喵在思考鱼。","太阳，暖。","懒得动。","你盯着我做什么。"],
+  pick:["……","喵。（冷淡）","放我下来，别耽误我晒太阳。"],
+  land:["哼。","……我没事。","算了，不跟你计较。"],
+  eat:["……吃。","还行。","再来一块。"],
+  play:["……球。","（伸出爪子拨了拨）","抓到了，然后呢？"],
+  sleep:["……zzz","别吵。","做梦见到小鱼干了。"],
+  wake:["……醒啦。","再眯一会儿……","嗯。"]
+ }
+};
+
+/* ============ 猫 ============ */
+function makeCat(kind,x,dir){
+ return {
+  kind:kind,x:x,y:groundY,vx:0,vy:0,dir:dir,
+  state:"idle",stateT:0,mood:0,
+  breath:rand(0,TAU),blinkIn:rand(1,4),blink:0,
+  lookX:0,lookY:0,tailPhase:rand(0,TAU),earPhase:rand(0,TAU),
+  earTwitch:0,sway:0,step:0,held:false,grabDX:0,grabDY:0,
+  squish:0,tilt:0,zzz:0,
+  bubbleT:0
+ };
+}
+var cats=[makeCat("tabby",0,1),makeCat("british",0,-1)];
+cats[0].x=W?W*.36:340;cats[1].x=W?W*.62:560;
+
+function resize(){
+ DPR=Math.min(window.devicePixelRatio||1,2);
+ W=window.innerWidth;H=window.innerHeight;
+ cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);
+ ctx.setTransform(DPR,0,0,DPR,0,0);
+ floorTop=Math.round(H*.74);
+ var barH=barEl?barEl.offsetHeight:90;
+ groundY=Math.min(H-barH-26,Math.round(H*.88));
+ if(groundY<floorTop+40)groundY=floorTop+40;
+ scale=clamp(Math.min(W,H)/430,.82,1.25)*1.18;
+ for(var i=0;i<cats.length;i++){
+  cats[i].x=clamp(cats[i].x,60,W-60);
+  if(!cats[i].held)cats[i].y=groundY;
+ }
+}
+window.addEventListener("resize",resize);
+
+function say(cat,text,dur){
+ var el=document.getElementById(cat.kind==="tabby"?"bubbleA":"bubbleB");
+ el.textContent=text;el.classList.add("show");
+ cat.bubbleT=perfNow()+(dur||2.5);
+}
+function perfNow(){return performance.now()/1000}
+function status(t){statusEl.textContent=t}
+
+/* ============ 声音 ============ */
+var soundOn=true,ac=null,lastMeow=0;
+function audio(){
+ if(!soundOn)return null;
+ try{if(!ac)ac=new(window.AudioContext||window.webkitAudioContext)();if(ac.state==="suspended")ac.resume();return ac}catch(e){return null}
+}
+function meow(cat){
+ var a=audio();if(!a)return;var n=perfNow();if(n-lastMeow<.35)return;lastMeow=n;
+ var t=a.currentTime,o=a.createOscillator(),g=a.createGain();
+ var base=cat&&cat.kind==="british"?295:400;
+ o.type="sine";o.frequency.setValueAtTime(base*1.25,t);
+ o.frequency.exponentialRampToValueAtTime(base*1.5,t+.06);
+ o.frequency.exponentialRampToValueAtTime(base*.78,t+.26);
+ g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.045,t+.04);
+ g.gain.exponentialRampToValueAtTime(.0001,t+.28);
+ o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+.3);
+}
+function blip(f,d,v){
+ var a=audio();if(!a)return;var t=a.currentTime,o=a.createOscillator(),g=a.createGain();
+ o.type="sine";o.frequency.setValueAtTime(f,t);
+ if(d)o.frequency.exponentialRampToValueAtTime(f*1.5,t+d);
+ g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v||.035,t+.015);
+ g.gain.exponentialRampToValueAtTime(.0001,t+(d||.12));
+ o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+(d||.12)+.02);
+}
+document.getElementById("soundBtn").addEventListener("click",function(){
+ soundOn=!soundOn;this.classList.toggle("off",!soundOn);
+ this.setAttribute("aria-pressed",soundOn?"true":"false");
+ if(soundOn)blip(660,.1,.03);
+});
+
+/* ============ 交互道具 ============ */
+var treats=[],yarn=null,wandT=0,wandX=0,wandY=0;
+function spawnTreat(){
+ for(var i=0;i<5;i++)treats.push({x:rand(W*.25,W*.75),y:groundY-rand(20,50),vx:rand(-1,1),vy:rand(-4,-1),life:1,rot:rand(0,TAU)});
+ blip(880,.08,.025);
+}
+function throwYarn(){
+ yarn={x:W*.5,y:groundY-160,vx:rand(-3,3),vy:-2,rot:0,life:1};
+ blip(520,.14,.03);
+}
+function setWand(){
+ wandT=perfNow()+1.6;wandX=rand(W*.3,W*.7);wandY=groundY-140;
+ blip(720,.09,.02);
+}
+document.getElementById("treatBtn").addEventListener("click",function(){spawnTreat();say(cats[0],pick(LINES.tabby.eat),2);say(cats[1],pick(LINES.british.eat),2);status("小鱼干来了！")});
+document.getElementById("ballBtn").addEventListener("click",function(){throwYarn();status("毛线球！")});
+document.getElementById("wandBtn").addEventListener("click",function(){setWand();status("逗猫棒来了")});
+document.getElementById("sleepBtn").addEventListener("click",function(){
+ for(var i=0;i<cats.length;i++){
+  var c=cats[i];c.state="sleep";c.stateT=0;c.bubbleT=0;
+  say(c,pick(LINES[c.kind].sleep),2.4);
+ }
+ status("两只都睡了");
+});
+
+/* ============ 命中检测 ============ */
+function hit(c,x,y){
+ var hw=48*scale,hh=82*scale;
+ return Math.abs(x-c.x)<hw&&y>c.y-hh&&y<c.y+8;
+}
+function catAt(x,y){
+ for(var i=cats.length-1;i>=0;i--)if(hit(cats[i],x,y))return cats[i];
+ return null;
+}
+function pos(e){
+ var r=cv.getBoundingClientRect();
+ return {x:(e.clientX-r.left),y:(e.clientY-r.top)};
+}
+cv.addEventListener("pointermove",function(e){
+ var p=pos(e);mouse.x=p.x;mouse.y=p.y;mouse.active=true;pointer.x=p.x;pointer.y=p.y;
+ if(drag){drag.x=p.x;drag.y=p.y;drag.moved=drag.moved||Math.hypot(p.x-drag.sx,p.y-drag.sy)>9}
+});
+cv.addEventListener("pointerleave",function(){mouse.active=false});
+cv.addEventListener("pointerdown",function(e){
+ var p=pos(e),c=catAt(p.x,p.y);
+ if(!c)return;
+ cv.setPointerCapture(e.pointerId);
+ drag={cat:c,x:p.x,y:p.y,down:perfNow(),moved:false,sx:p.x,sy:p.y};
+ c.grabDX=c.x-p.x;c.grabDY=c.y-p.y;c.held=true;c.state="held";c.stateT=0;
+ c.vx=0;c.vy=0;
+});
+var drag=null;
+cv.addEventListener("pointerup",function(e){
+ if(!drag)return;
+ var c=drag.cat,d=perfNow()-drag.down,moved=drag.moved||Math.hypot(drag.x-drag.sx,drag.y-drag.sy)>9;
+ c.held=false;
+ if(moved<9&&d<.4){
+  c.state="pet";c.stateT=0;c.mood=1;
+  c.earTwitch=1;c.tilt=rand(-.14,.14);
+  say(c,pick(LINES[c.kind].pet),2.2);meow(c);status("摸摸头");
+  blip(520,.18,.022);
+ }else{
+  c.vx=(drag.x-drag.sx)*1.6;c.vy=clamp((drag.y-drag.sy)*1.4,-14,6);
+  c.state="air";c.stateT=0;
+  say(c,pick(LINES[c.kind].pick),1.7);
+ }
+ drag=null;
+});
+cv.addEventListener("pointercancel",function(){if(drag){drag.cat.held=false;drag=null}});
+
+/* ============ 更新 ============ */
+var last=perfNow();
+function update(dt,t){
+ for(var i=0;i<cats.length;i++){
+  var c=cats[i];
+  if(mouse.active){
+   var dx=mouse.x-c.x,dy=mouse.y-(c.y-58*scale);
+   var d=Math.max(1,Math.hypot(dx,dy));
+   c.lookX=lerp(c.lookX,clamp(dx/d,-1,1),Math.min(1,dt*5));
+   c.lookY=lerp(c.lookY,clamp(dy/d,-1,1),Math.min(1,dt*5));
+  }else{c.lookX=lerp(c.lookX,0,Math.min(1,dt*2));c.lookY=lerp(c.lookY,0,Math.min(1,dt*2))}
+  c.breath+=dt*(c.state==="sleep"?1.6:2.2);
+  c.blinkIn-=dt;
+  if(c.blinkIn<=0){c.blink=1;c.blinkIn=rand(2.2,6);c.earTwitch=Math.max(c.earTwitch,.35)}
+  c.blink=Math.max(0,c.blink-dt*7.5);
+  c.earTwitch=Math.max(0,c.earTwitch-dt*2.2);
+  c.tailPhase+=dt*(c.state==="sleep"?1:1.7+c.mood*.6);
+  c.earPhase+=dt*(c.state==="sleep"?1.1:2.3);
+  c.mood=Math.max(0,c.mood-dt*.28);
+  c.squish*=Math.pow(.03,dt);
+  c.tilt*=Math.pow(.2,dt);
+  c.stateT+=dt;
+  if(c.state==="idle"&&c.stateT>rand(6,14)&&Math.random()<dt*.5&&!reduced){
+   var act=pick(["walk","look","groom"]);
+   if(act==="walk"){c.state="walk";c.stateT=0;c.walkTarget=clamp(c.x+rand(-W*.22,W*.22),60,W-60)}
+   else if(act==="look"){c.state="look";c.stateT=0}
+   else{c.state="groom";c.stateT=0}
+  }
+  if(c.state==="walk"){
+   var dd=c.walkTarget-c.x;
+   if(Math.abs(dd)<6||c.stateT>4){c.state="idle";c.stateT=0;c.dir=dd<0?-1:1}
+   else{c.x+=Math.sign(dd)*Math.min(Math.abs(dd),80*dt);c.dir=dd<0?-1:1;c.step+=dt*9}
+  }
+  if(c.state==="look"&&c.stateT>2.6){c.state="idle";c.stateT=0}
+  if(c.state==="groom"&&c.stateT>2.2){c.state="idle";c.stateT=0}
+  if(c.state==="pet"&&c.stateT>2){c.state="idle";c.stateT=0}
+  if(c.state==="sleep"&&c.stateT>9){c.state="wake";c.stateT=0;say(c,pick(LINES[c.kind].wake),2);status("睡醒了")}
+  if(c.state==="wake"&&c.stateT>1.4){c.state="idle";c.stateT=0}
+  if(c.held){
+   c.x=lerp(c.x,pointer.x+c.grabDX,Math.min(1,dt*16));
+   c.y=lerp(c.y,pointer.y+c.grabDY,Math.min(1,dt*16));
+   var sp=Math.hypot(c.vx,c.vy);c.squish=clamp(sp/40,0,.28);
+  }else if(c.state==="air"){
+   c.vy+=26*dt;c.x+=c.vx*dt;c.y+=c.vy*dt;
+   c.vx*=Math.pow(.55,dt);
+   c.squish=clamp(Math.abs(c.vy)/40,0,.25);
+   if(c.y>=groundY){
+    c.y=groundY;
+    if(c.vy>3){c.vy=-c.vy*.32;c.squish=.32;blip(300,.08,.02)}
+    else{c.vy=0;c.state="land";c.stateT=0;say(c,pick(LINES[c.kind].land),1.8);status("稳稳落地")}
+   }
+   if(c.x<40||c.x>W-40){c.x=clamp(c.x,40,W-40);c.vx*=-.5}
+  }else if(c.state==="land"){
+   if(c.stateT>1){c.state="idle";c.stateT=0}
+   c.y=groundY;
+  }else{
+   c.y=lerp(c.y,groundY,Math.min(1,dt*10));
+   c.x=clamp(c.x,50,W-50);
+  }
+ }
+ for(var j=treats.length-1;j>=0;j--){
+  var tr=treats[j];
+  tr.vy+=18*dt;tr.x+=tr.vx*dt;tr.y+=tr.vy*dt;tr.rot+=dt*2;
+  if(tr.y>=groundY-6){tr.y=groundY-6;tr.vy=0;tr.vx*=.7}
+  if(tr.life>.5){
+   for(var k=0;k<cats.length;k++){
+    var c=cats[k];if(c.held||c.state==="air")continue;
+    if(Math.abs(c.x-tr.x)<110&&c.state!=="eat"){c.state="eat";c.stateT=0;c.eatTarget=tr.x;tr.life=.4}
+   }
+  }
+  if(tr.life<=.5){for(var k2=0;k2<cats.length;k2++){var c2=cats[k2];if(c2.state==="eat"&&Math.abs(c2.x-tr.x)<25){tr.life=0;break}}}
+  if(tr.life<=0)treats.splice(j,1);
+ }
+ for(var k3=0;k3<cats.length;k3++){
+  var c3=cats[k3];
+  if(c3.state==="eat"){
+   var ed=c3.eatTarget-c3.x;
+   if(Math.abs(ed)>3){c3.x+=Math.sign(ed)*Math.min(Math.abs(ed),90*dt);c3.dir=ed<0?-1:1;c3.step+=dt*8}
+   if(c3.stateT>3){c3.state="idle";c3.stateT=0}
+  }
+ }
+ if(yarn){
+  yarn.vy+=22*dt;yarn.x+=yarn.vx*dt;yarn.y+=yarn.vy*dt;yarn.rot+=dt*4;
+  if(yarn.y>=groundY-14){yarn.y=groundY-14;yarn.vy=-Math.abs(yarn.vy)*.55;yarn.vx*=.86;if(Math.abs(yarn.vy)<2)yarn.vy=0}
+  if(yarn.x<30||yarn.x>W-30){yarn.x=clamp(yarn.x,30,W-30);yarn.vx*=-.7}
+  for(var k4=0;k4<cats.length;k4++){
+   var c4=cats[k4];if(c4.held||c4.state==="air"||c4.state==="eat")continue;
+   if(Math.abs(c4.x-yarn.x)<70&&c4.state!=="play"){
+    c4.state="play";c4.stateT=0;c4.playTarget=yarn.x;say(c4,pick(LINES[c4.kind].play),1.9);status("追球中")
+   }
+   if(c4.state==="play"){
+    var pd=c4.playTarget-c4.x;
+    if(Math.abs(pd)>3){c4.x+=Math.sign(pd)*Math.min(Math.abs(pd),150*dt);c4.dir=pd<0?-1:1;c4.step+=dt*11}
+    if(c4.stateT>2.6){c4.state="idle";c4.stateT=0;yarn.vx+=rand(-2,2)}
+   }
+  }
+ }
+ var now=perfNow();
+ for(var k5=0;k5<cats.length;k5++){
+  var c5=cats[k5];
+  if(c5.bubbleT&&now>c5.bubbleT){c5.bubbleT=0;document.getElementById(c5.kind==="tabby"?"bubbleA":"bubbleB").classList.remove("show")}
+ }
+}
+
+/* ============ 绘制场景 ============ */
+function roundRect(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
+function drawScene(t){
+ var P=pal();
+ var g=ctx.createLinearGradient(0,0,0,floorTop);g.addColorStop(0,P.wallTop);g.addColorStop(1,P.wallBot);
+ ctx.fillStyle=g;ctx.fillRect(0,0,W,floorTop+2);
+ var wx=W*.68,wy=H*.075,ww=Math.min(240,W*.34),wh=Math.min(230,H*.36);
+ var glow=ctx.createRadialGradient(wx+ww/2,wy+wh/2,10,wx+ww/2,wy+wh/2,ww*.95);
+ glow.addColorStop(0,"rgba(255,225,150,.35)");glow.addColorStop(1,"rgba(255,225,150,0)");
+ ctx.fillStyle=glow;ctx.beginPath();ctx.arc(wx+ww/2,wy+wh/2,ww*.95,0,TAU);ctx.fill();
+ ctx.fillStyle=P.frameEdge;roundRect(wx-8,wy-8,ww+16,wh+16,18);ctx.fill();
+ ctx.fillStyle=P.frame;roundRect(wx-4,wy-4,ww+8,wh+8,14);ctx.fill();
+ var sg=ctx.createLinearGradient(0,wy,0,wy+wh);sg.addColorStop(0,P.sky);sg.addColorStop(1,P.skyBot);
+ ctx.fillStyle=sg;ctx.fillRect(wx,wy,ww,wh);
+ ctx.fillStyle="rgba(255,220,120,.55)";ctx.beginPath();ctx.arc(wx+ww*.68,wy+wh*.34,wh*.13,0,TAU);ctx.fill();
+ ctx.fillStyle=P.sun;ctx.beginPath();ctx.arc(wx+ww*.68,wy+wh*.34,wh*.085,0,TAU);ctx.fill();
+ for(var i=0;i<3;i++){
+  var cx=wx+((t*6+i*90)%(ww+120))-60,cy=wy+wh*(.16+i*.14);
+  ctx.fillStyle="rgba(255,255,255,.6)";
+  ctx.beginPath();ctx.ellipse(cx,cy,22,7,0,0,TAU);ctx.ellipse(cx+13,cy-3,15,8,0,0,TAU);ctx.fill();
+ }
+ ctx.fillStyle=P.frameEdge;ctx.fillRect(wx+ww/2-4,wy,8,wh);ctx.fillRect(wx,wy+wh/2-4,ww,8);
+ ctx.fillStyle=P.frameEdge;roundRect(wx-14,wy+wh+4,ww+28,10,5);ctx.fill();
+ var fg=ctx.createLinearGradient(0,floorTop,0,H);fg.addColorStop(0,P.floor);fg.addColorStop(1,P.floorShade);
+ ctx.fillStyle=fg;ctx.fillRect(0,floorTop,W,H-floorTop);
+ ctx.strokeStyle=P.floorLine;ctx.lineWidth=1;
+ for(var y=floorTop+18;y<H;y+=26){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}
+ for(var x=0;x<W;x+=110){ctx.beginPath();ctx.moveTo(x,floorTop);ctx.lineTo(x-24,H);ctx.stroke()}
+ var rw=Math.min(430,W*.62),rx=W*.5-rw/2,ry=groundY-18;
+ ctx.fillStyle="rgba(60,40,20,.10)";ctx.beginPath();ctx.ellipse(W*.5,ry+14,rw/2,32,0,0,TAU);ctx.fill();
+ ctx.fillStyle=P.rug;ctx.beginPath();ctx.ellipse(W*.5,ry,rw/2,30,0,0,TAU);ctx.fill();
+ ctx.strokeStyle=P.rugLine;ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(W*.5,ry,rw/2-12,22,0,0,TAU);ctx.stroke();
+ ctx.fillStyle=P.rugIn;ctx.beginPath();ctx.ellipse(W*.5,ry,rw/2-22,17,0,0,TAU);ctx.fill();
+ ctx.fillStyle=P.cushionDark;ctx.beginPath();ctx.ellipse(W*.16,groundY-6,44,13,0,0,TAU);ctx.fill();
+ ctx.fillStyle=P.cushion;ctx.beginPath();ctx.ellipse(W*.16,groundY-10,44,13,0,0,TAU);ctx.fill();
+ var bx=W*.83,by=groundY-6;
+ ctx.fillStyle="rgba(60,40,20,.14)";ctx.beginPath();ctx.ellipse(bx,by+5,26,8,0,0,TAU);ctx.fill();
+ ctx.fillStyle=P.bowl;ctx.beginPath();ctx.ellipse(bx,by-6,25,11,0,0,TAU);ctx.fill();
+ ctx.fillStyle=P.bowlIn;ctx.beginPath();ctx.ellipse(bx,by-8,19,7,0,0,TAU);ctx.fill();
+ var wx2=W*.89;
+ ctx.fillStyle=P.water;ctx.beginPath();ctx.ellipse(wx2,by-6,17,6,0,0,TAU);ctx.fill();
+ ctx.strokeStyle="rgba(255,255,255,.55)";ctx.lineWidth=1.5;ctx.beginPath();ctx.ellipse(wx2,by-6,17,6,0,0,TAU);ctx.stroke();
+ var px=W*.07,py=groundY;
+ ctx.fillStyle=P.pot;roundRect(px-18,py-34,36,30,5);ctx.fill();
+ ctx.fillStyle=P.leaf;
+ for(var a=0;a<5;a++){
+  var ang=-Math.PI/2+(a-2)*.42;
+  ctx.save();ctx.translate(px,py-34);ctx.rotate(ang);
+  ctx.beginPath();ctx.ellipse(0,-20,7,20,0,0,TAU);ctx.fill();ctx.restore();
+ }
+ if(perfNow()<wandT){
+  var sway=Math.sin(t*7)*22;
+  ctx.strokeStyle="#9a7a55";ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(wandX-60,wandY+90);ctx.lineTo(wandX+sway,wandY);ctx.stroke();
+  ctx.fillStyle="#e7b95e";ctx.beginPath();ctx.arc(wandX+sway,wandY,7,0,TAU);ctx.fill();
+  ctx.fillStyle="rgba(231,185,94,.5)";ctx.beginPath();ctx.arc(wandX+sway,wandY,15,0,TAU);ctx.fill();
+ }
+ for(var i2=0;i2<treats.length;i2++){
+  var tr=treats[i2];ctx.save();ctx.translate(tr.x,tr.y);ctx.rotate(tr.rot);
+  ctx.fillStyle="#9db9a6";ctx.beginPath();ctx.ellipse(0,0,10,5,0,0,TAU);ctx.fill();
+  ctx.beginPath();ctx.moveTo(9,0);ctx.lineTo(16,-5);ctx.lineTo(16,5);ctx.closePath();ctx.fill();
+  ctx.restore();
+ }
+ if(yarn){
+  ctx.save();ctx.translate(yarn.x,yarn.y);ctx.rotate(yarn.rot);
+  ctx.fillStyle="#c8726a";ctx.beginPath();ctx.arc(0,0,14,0,TAU);ctx.fill();
+  ctx.strokeStyle="#a75550";ctx.lineWidth=1.4;
+  ctx.beginPath();ctx.arc(0,0,9,0,TAU);ctx.stroke();ctx.beginPath();ctx.arc(0,0,4,0,TAU);ctx.stroke();
+  ctx.restore();
+ }
+ for(var i3=0;i3<cats.length;i3++){
+  var c=cats[i3],el=document.getElementById(c.kind==="tabby"?"bubbleA":"bubbleB");
+  el.style.left=clamp(c.x-30,8,W-220)+"px";
+  el.style.top=clamp(c.y-150*scale,8,H-140)+"px";
+ }
+}
+
+/* ============ 绘制猫（程序化骨骼） ============ */
+function drawCat(c,t){
+ var isTab=c.kind==="tabby";
+ var body=isTab?{fur:"#8b857b",fur2:"#6f6a61",dark:"#5d584f",belly:"#b9b3a6",eye:"#b8c56a",ear:"#c98f8a"}:
+               {fur:"#8e9aa6",fur2:"#74818e",dark:"#5c6874",belly:"#b7c0c8",eye:"#d08b46",ear:"#c99298"};
+ var breath=Math.sin(c.breath)*.035;
+ var walking=(c.state==="walk"||c.state==="eat"||c.state==="play")&&!c.held;
+ var stepPhase=c.step;
+ var legSwing=walking?Math.sin(stepPhase)*9:0;
+ var legSwing2=walking?Math.sin(stepPhase+Math.PI)*9:0;
+ var bob=walking?Math.abs(Math.sin(stepPhase))*3:0;
+ var sleeping=c.state==="sleep";
+ var squishY=1-c.squish*.7,squishX=1+c.squish*.45;
+ var eyeOpen=sleeping?0:1-c.blink;
+ if(c.state==="pet")eyeOpen=Math.min(eyeOpen,.25);
+ if(c.state==="groom")eyeOpen=Math.min(eyeOpen,.4);
+ var headTilt=c.tilt+Math.sin(t*1.3+c.breath)*.025+(walking?Math.sin(stepPhase)*.03:0);
+ var lookX=c.lookX*c.dir,lookY=c.lookY;
+ var S=scale;
+
+ ctx.save();
+ ctx.translate(c.x,c.y-bob);
+ ctx.scale(c.dir*squishX*S,squishY*S);
+ ctx.fillStyle="rgba(60,40,20,.20)";
+ ctx.beginPath();ctx.ellipse(0,3,46*(1-c.squish*.3),9,0,0,TAU);ctx.fill();
+
+ var tailBase=c.tailPhase;
+ var tailSegs=[];
+ var tx=-34,ty=-52;
+ for(var i=0;i<6;i++){
+  var amp=(sleeping?.05:.13)*(i+1),ph=tailBase-i*.55;
+  var ang=Math.PI*.72+Math.sin(ph)*amp+(c.mood*.2)*(i/6);
+  tx+=Math.cos(ang)*11;ty+=Math.sin(ang)*11;
+  tailSegs.push({x:tx,y:ty,a:ang});
+ }
+ ctx.lineCap="round";ctx.lineJoin="round";
+ for(var s=tailSegs.length-1;s>=1;s--){
+  var p0=s===1?{x:-34,y:-52}:tailSegs[s-2],p1=tailSegs[s-1];
+  ctx.strokeStyle=s>4?body.fur:body.fur2;ctx.lineWidth=Math.max(4,11-s*1.15);
+  ctx.beginPath();ctx.moveTo(p0.x,p0.y);ctx.lineTo(p1.x,p1.y);ctx.stroke();
+ }
+ ctx.fillStyle=body.fur;ctx.beginPath();ctx.arc(tx,ty,4.5,0,TAU);ctx.fill();
+
+ function leg(lx,sw,back){
+  ctx.fillStyle=back?body.fur2:body.fur;
+  ctx.beginPath();ctx.ellipse(lx+sw,-13,10,17,sw*.02,0,TAU);ctx.fill();
+  ctx.fillStyle=body.dark;
+  ctx.beginPath();ctx.ellipse(lx+sw*.7,-3,9,5,0,0,TAU);ctx.fill();
+ }
+ leg(-23,legSwing2,true);
+ leg(25,legSwing,false);
+
+ ctx.save();ctx.translate(0,-45);ctx.scale(1+breath,1-breath*.6);
+ var bg=ctx.createLinearGradient(0,-38,0,32);bg.addColorStop(0,body.fur);bg.addColorStop(1,body.fur2);
+ ctx.fillStyle=bg;ctx.beginPath();ctx.ellipse(0,0,40,38,0,0,TAU);ctx.fill();
+ ctx.fillStyle=body.belly;ctx.globalAlpha=.55;ctx.beginPath();ctx.ellipse(6,12,25,22,0,0,TAU);ctx.fill();ctx.globalAlpha=1;
+ if(isTab){
+  ctx.strokeStyle=body.dark;ctx.lineWidth=4;ctx.globalAlpha=.62;ctx.lineCap="round";
+  for(var q=0;q<4;q++){
+   var yy=-24+q*16;
+   ctx.beginPath();ctx.moveTo(-26+Math.sin(t*.5+q)*2,yy);ctx.quadraticCurveTo(-8,yy-6,4,yy+2);ctx.stroke();
+   ctx.beginPath();ctx.moveTo(30,yy);ctx.quadraticCurveTo(16,yy-5,10,yy+1);ctx.stroke();
+  }
+  ctx.globalAlpha=1;
+ }
+ ctx.restore();
+
+ leg(-20,legSwing,false);
+ leg(22,legSwing2,false);
+
+ ctx.save();
+ ctx.translate(4,-94-bob*.4);
+ ctx.rotate(headTilt);
+ var hr=isTab?34:36;
+ function ear(ex,flap){
+  ctx.save();ctx.translate(ex,-hr*.72);ctx.rotate(flap);
+  ctx.fillStyle=body.fur2;ctx.beginPath();ctx.moveTo(-13,10);ctx.lineTo(-7,-18);ctx.lineTo(13,-6);ctx.closePath();ctx.fill();
+  ctx.fillStyle=body.ear;ctx.beginPath();ctx.moveTo(-8,6);ctx.lineTo(-5,-11);ctx.lineTo(8,-4);ctx.closePath();ctx.fill();
+  ctx.restore();
+ }
+ var flap=Math.sin(c.earPhase)*.07+c.earTwitch*.18;
+ ear(-24,-flap);ear(24,flap);
+ var fg=ctx.createLinearGradient(0,-hr,0,hr);fg.addColorStop(0,body.fur);fg.addColorStop(1,body.fur2);
+ ctx.fillStyle=fg;ctx.beginPath();ctx.ellipse(0,0,hr,hr*(isTab?.9:.87),0,0,TAU);ctx.fill();
+ if(isTab){
+  ctx.strokeStyle=body.dark;ctx.lineWidth=3.2;ctx.globalAlpha=.55;
+  ctx.beginPath();ctx.moveTo(-10,-24);ctx.lineTo(-4,-12);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(0,-27);ctx.lineTo(0,-14);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(10,-24);ctx.lineTo(5,-12);ctx.stroke();
+  ctx.globalAlpha=1;
+ }
+ ctx.fillStyle=body.belly;ctx.globalAlpha=.4;
+ ctx.beginPath();ctx.ellipse(-17,9,12,9,0,0,TAU);ctx.ellipse(17,9,12,9,0,0,TAU);ctx.fill();ctx.globalAlpha=1;
+ function eye(ex){
+  var ew=isTab?10:11,eh=ew*eyeOpen;
+  ctx.fillStyle="#f7f2e8";ctx.beginPath();ctx.ellipse(ex,-2,ew,Math.max(1,eh),0,0,TAU);ctx.fill();
+  if(eyeOpen>.12){
+   var px=ex+lookX*3.4,py=-2+lookY*2.6;
+   ctx.fillStyle=body.eye;ctx.beginPath();ctx.ellipse(px,py,ew*.72,Math.max(1,eh*.88),0,0,TAU);ctx.fill();
+   ctx.fillStyle="#2c2621";ctx.beginPath();ctx.ellipse(px,py,ew*.3,Math.max(.8,eh*.78),0,0,TAU);ctx.fill();
+   ctx.fillStyle="rgba(255,255,255,.85)";ctx.beginPath();ctx.arc(px-2,py-2.4,1.8,0,TAU);ctx.fill();
+  }
+  ctx.strokeStyle=body.dark;ctx.lineWidth=1.4;
+  ctx.beginPath();ctx.ellipse(ex,-2,ew,Math.max(1,eh),0,Math.PI,TAU);ctx.stroke();
+ }
+ eye(-14);eye(14);
+ ctx.fillStyle=body.ear;ctx.beginPath();ctx.moveTo(0,9);ctx.lineTo(-4,6);ctx.lineTo(4,6);ctx.closePath();ctx.fill();
+ ctx.strokeStyle=body.dark;ctx.lineWidth=1.2;ctx.lineCap="round";
+ ctx.beginPath();ctx.moveTo(0,10);ctx.lineTo(0,14);ctx.stroke();
+ ctx.beginPath();ctx.moveTo(0,14);ctx.quadraticCurveTo(-5,19,-9,14);ctx.stroke();
+ ctx.beginPath();ctx.moveTo(0,14);ctx.quadraticCurveTo(5,19,9,14);ctx.stroke();
+ ctx.strokeStyle="rgba(255,255,255,.72)";ctx.lineWidth=.9;
+ for(var w=0;w<3;w++){
+  var wy=7+w*3.5;
+  ctx.beginPath();ctx.moveTo(-11,wy);ctx.lineTo(-38,wy-6+w*5);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(11,wy);ctx.lineTo(38,wy-6+w*5);ctx.stroke();
+ }
+ ctx.restore();
+
+ if((c.state==="pet"||sleeping)&&!reduced){
+  var zc=sleeping?1:2;
+  for(var z=0;z<zc;z++){
+   var zp=((t*.5+z*.5+c.breath*.1)%1);
+   ctx.fillStyle="rgba(255,255,255,"+(0.6*(1-zp))+")";
+   ctx.font="bold "+(12+zp*9)+"px sans-serif";
+   ctx.fillText("z",24+zp*22,-122-zp*34);
+  }
+ }
+ ctx.restore();
+}
+
+/* ============ 主循环 ============ */
+function frame(){
+ var now=perfNow(),dt=Math.min(.05,now-last);last=now;
+ update(dt,now);
+ drawScene(now);
+ for(var i=0;i<cats.length;i++)drawCat(cats[i],now);
+ requestAnimationFrame(frame);
+}
+resize();
+status("两只都在家");
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
